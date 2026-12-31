@@ -1,9 +1,11 @@
+
 name: Import OpenBridge Source
 
 on:
   push:
     paths:
       - "OpenBridge-0.4.0-source.zip"
+      - ".github/workflows/import-openbridge.yml"
   workflow_dispatch:
 
 permissions:
@@ -45,7 +47,6 @@ jobs:
           from pathlib import Path, PurePosixPath
           import shutil
           import stat
-          import sys
           import zipfile
 
           archive = Path("OpenBridge-0.4.0-source.zip")
@@ -53,7 +54,7 @@ jobs:
 
           if not archive.is_file():
               raise SystemExit(
-                  "OpenBridge-0.2.0-source.zip was not found."
+                  "OpenBridge-0.4.0-source.zip was not found."
               )
 
           shutil.rmtree(staging, ignore_errors=True)
@@ -76,7 +77,6 @@ jobs:
           }
 
           with zipfile.ZipFile(archive, "r") as package:
-
               entries = package.infolist()
 
               if len(entries) > max_files:
@@ -94,7 +94,6 @@ jobs:
                   )
 
               for item in entries:
-
                   raw_name = item.filename.replace("\\", "/")
 
                   if raw_name.startswith("/"):
@@ -126,8 +125,10 @@ jobs:
                       )
 
                   if item.is_dir():
-                      output = staging.joinpath(*parts)
-                      output.mkdir(parents=True, exist_ok=True)
+                      staging.joinpath(*parts).mkdir(
+                          parents=True,
+                          exist_ok=True
+                      )
                       continue
 
                   file_type = stat.S_IFMT(mode)
@@ -155,7 +156,6 @@ jobs:
           candidates = []
 
           for main_file in staging.rglob("app/main.py"):
-
               candidate = main_file.parent.parent
 
               if (
@@ -195,7 +195,6 @@ jobs:
               )
 
           for source in source_root.rglob("*"):
-
               if source.is_dir():
                   continue
 
@@ -227,7 +226,6 @@ jobs:
                   )
 
               target = Path(*relative.parts)
-
               target.parent.mkdir(
                   parents=True,
                   exist_ok=True
@@ -236,11 +234,10 @@ jobs:
               shutil.copy2(source, target)
 
           shutil.rmtree(staging, ignore_errors=True)
-          archive.unlink()
 
           print("OpenBridge source extracted successfully.")
           print("Project files installed at repository root.")
-          print("Original ZIP removed.")
+          print("Original ZIP retained for reproducible imports.")
 
           PY
 
@@ -252,8 +249,7 @@ jobs:
           cache-dependency-path: requirements.txt
 
       - name: Upgrade pip
-        run: |
-          python -m pip install --upgrade pip
+        run: python -m pip install --upgrade pip
 
       - name: Install project dependencies
         run: |
@@ -261,20 +257,18 @@ jobs:
           python -m pip install pytest ruff
 
       - name: Compile Python source
-        run: |
-          python -m compileall -q app tests
+        run: python -m compileall -q app tests
 
       - name: Check code quality
         run: |
+          ruff check --fix --unsafe-fixes app tests
           ruff check app tests
 
       - name: Run automated tests
-        run: |
-          pytest -v
+        run: pytest -v
 
       - name: Build Docker image
-        run: |
-          docker build -t openbridge:0.2.0 .
+        run: docker build -t openbridge:0.4.0 .
 
       - name: Commit complete source to GitHub
         shell: bash
@@ -292,7 +286,7 @@ jobs:
             exit 0
           fi
 
-          git commit -m "Import OpenBridge 0.2.0 complete source"
+          git commit -m "Import OpenBridge 0.4.0 complete source"
 
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
