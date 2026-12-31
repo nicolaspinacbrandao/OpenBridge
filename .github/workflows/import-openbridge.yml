@@ -15,15 +15,28 @@ concurrency:
 
 jobs:
   import-source:
-    name: Extract and install complete source
+    name: Extract and Install OpenBridge
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
+      - name: Validate import token
+        env:
+          IMPORT_TOKEN: ${{ secrets.OPENBRIDGE_IMPORT_TOKEN }}
+        run: |
+          if [ -z "$IMPORT_TOKEN" ]; then
+            echo "::error::Missing OPENBRIDGE_IMPORT_TOKEN repository secret."
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.OPENBRIDGE_IMPORT_TOKEN }}
+          persist-credentials: true
+          fetch-depth: 0
 
-      - name: Extract ZIP safely
+      - name: Extract and install complete source
         shell: bash
         run: |
           set -euo pipefail
@@ -36,64 +49,120 @@ jobs:
           import zipfile
 
           archive = Path("OpenBridge-0.2.0-source.zip")
+          staging = Path(".openbridge-import")
 
           if not archive.is_file():
-              print("Source ZIP not found.")
-              sys.exit(0)
+              raise SystemExit(
+                  "OpenBridge-0.2.0-source.zip was not found."
+              )
 
-          destination = Path(".openbridge-import")
-          shutil.rmtree(destination, ignore_errors=True)
-          destination.mkdir(parents=True, exist_ok=True)
+          shutil.rmtree(staging, ignore_errors=True)
+          staging.mkdir(parents=True)
 
           max_files = 5000
-          max_file_bytes = 25 * 1024 * 1024
-          max_total_bytes = 100 * 1024 * 1024
+          max_file_size = 25 * 1024 * 1024
+          max_total_size = 100 * 1024 * 1024
 
-          with zipfile.ZipFile(archive) as package:
-              entries = [
-                  item for item in package.infolist()
-                  if not item.is_dir()
-              ]
+          ignored_directories = {
+              ".git",
+              ".venv",
+              "__pycache__",
+              ".pytest_cache",
+              ".mypy_cache",
+              ".ruff_cache",
+              "node_modules",
+              ".idea",
+              ".vscode",
+          }
+
+          with zipfile.ZipFile(archive, "r") as package:
+
+              entries = package.infolist()
 
               if len(entries) > max_files:
-                  raise SystemExit("Too many files in ZIP.")
+                  raise SystemExit("ZIP contains too many entries.")
 
-              total_size = sum(item.file_size for item in entries)
+              total_size = sum(
+                  item.file_size
+                  for item in entries
+                  if not item.is_dir()
+              )
 
-              if total_size > max_total_bytes:
-                  raise SystemExit("ZIP exceeds expanded-size limit.")
+              if total_size > max_total_size:
+                  raise SystemExit(
+                      "ZIP exceeds the maximum expanded size."
+                  )
 
               for item in entries:
-                  name = item.filename.replace(chr(92), "/")
-                  relative = PurePosixPath(name)
-                  unix_mode = item.external_attr >> 16
 
-                  if relative.is_absolute() or any(
-                      part in {"", ".", ".."}
-                      for part in relative.parts
-                  ):
+                  raw_name = item.filename.replace("\\", "/")
+
+                  if raw_name.startswith("/"):
                       raise SystemExit(
-                          f"Unsafe ZIP path: {item.filename}"
+                          f"Absolute path rejected: {raw_name}"
                       )
 
-                  if stat.S_ISLNK(unix_mode):
-                      raise SystemExit("Symbolic links are not allowed.")
+                  parts = [
+                      part
+                      for part in raw_name.split("/")
+                      if part not in ("", ".")
+                  ]
 
-                  if item.file_size > max_file_bytes:
-                      raise SystemExit("File exceeds size limit.")
+                  if not parts or ".." in parts:
+                      raise SystemExit(
+                          f"Unsafe ZIP path: {raw_name}"
+                      )
 
-                  output = destination.joinpath(*relative.parts)
-                  output.parent.mkdir(parents=True, exist_ok=True)
+                  if ":" in parts[0]:
+                      raise SystemExit(
+                          f"Invalid ZIP path: {raw_name}"
+                      )
+
+                  mode = item.external_attr >> 16
+
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(
+                          f"Symbolic link rejected: {raw_name}"
+                      )
+
+                  if item.is_dir():
+                      output = staging.joinpath(*parts)
+                      output.mkdir(parents=True, exist_ok=True)
+                      continue
+
+                  file_type = stat.S_IFMT(mode)
+
+                  if file_type not in (0, stat.S_IFREG):
+                      raise SystemExit(
+                          f"Unsupported file type: {raw_name}"
+                      )
+
+                  if item.file_size > max_file_size:
+                      raise SystemExit(
+                          f"File exceeds size limit: {raw_name}"
+                      )
+
+                  output = staging.joinpath(*parts)
+                  output.parent.mkdir(
+                      parents=True,
+                      exist_ok=True
+                  )
 
                   with package.open(item, "r") as source:
                       with output.open("wb") as target:
                           shutil.copyfileobj(source, target)
 
-          candidates = [
-              path.parent.parent
-              for path in destination.rglob("app/main.py")
-              if (path.parent.parent / "requirements.txt").is_file()
-          ]
+          candidates = []
+
+          for main_file in staging.rglob("app/main.py"):
+
+              candidate = main_file.parent.parent
+
+              if (
+                  (candidate / "requirements.txt").is_file()
+                  and (candidate / "Dockerfile").is_file()
+              ):
+                  candidates.append(candidate)
 
           roots = list(dict.fromkeys(candidates))
 
@@ -104,46 +173,74 @@ jobs:
 
           source_root = roots[0]
 
-          required = [
+          required_files = [
               "app/main.py",
-              "tests",
               "requirements.txt",
               "Dockerfile",
               "render.yaml",
+              "README.md",
+              "tests",
           ]
 
           missing = [
-              entry for entry in required
-              if not (source_root / entry).exists()
+              name
+              for name in required_files
+              if not (source_root / name).exists()
           ]
 
           if missing:
               raise SystemExit(
-                  "Incomplete source: " + ", ".join(missing)
+                  "Incomplete source package: "
+                  + ", ".join(missing)
               )
 
           for source in source_root.rglob("*"):
+
               if source.is_dir():
                   continue
 
               relative = source.relative_to(source_root)
 
-              if ".git" in relative.parts:
+              if any(
+                  part in ignored_directories
+                  for part in relative.parts
+              ):
                   continue
 
-              if "__pycache__" in relative.parts:
+              relative_name = relative.as_posix()
+
+              if relative_name == (
+                  ".github/workflows/import-openbridge.yml"
+              ):
                   continue
 
-              target = Path(".").joinpath(*relative.parts)
-              target.parent.mkdir(parents=True, exist_ok=True)
+              filename = source.name.lower()
+
+              if filename in {
+                  ".env",
+                  ".env.local",
+                  ".env.production",
+                  ".env.development",
+              }:
+                  raise SystemExit(
+                      f"Secret configuration file rejected: {relative_name}"
+                  )
+
+              target = Path(*relative.parts)
+
+              target.parent.mkdir(
+                  parents=True,
+                  exist_ok=True
+              )
 
               shutil.copy2(source, target)
 
-          shutil.rmtree(destination, ignore_errors=True)
+          shutil.rmtree(staging, ignore_errors=True)
           archive.unlink()
 
-          print("OpenBridge source successfully extracted.")
-          print("ZIP removed. Complete source installed.")
+          print("OpenBridge source extracted successfully.")
+          print("Project files installed at repository root.")
+          print("Original ZIP removed.")
 
           PY
 
@@ -154,21 +251,24 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
 
-      - name: Install dependencies
+      - name: Upgrade pip
         run: |
           python -m pip install --upgrade pip
+
+      - name: Install project dependencies
+        run: |
           python -m pip install -r requirements.txt
           python -m pip install pytest ruff
 
-      - name: Validate Python source
+      - name: Compile Python source
         run: |
           python -m compileall -q app tests
 
-      - name: Lint
+      - name: Check code quality
         run: |
           ruff check app tests
 
-      - name: Run tests
+      - name: Run automated tests
         run: |
           pytest -v
 
@@ -176,7 +276,7 @@ jobs:
         run: |
           docker build -t openbridge:0.2.0 .
 
-      - name: Commit extracted source
+      - name: Commit complete source to GitHub
         shell: bash
         run: |
           set -euo pipefail
@@ -188,10 +288,12 @@ jobs:
           git add -A
 
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "No source changes detected."
             exit 0
           fi
 
           git commit -m "Import OpenBridge 0.2.0 complete source"
 
           git push origin "HEAD:${GITHUB_REF_NAME}"
+
+          echo "OpenBridge source successfully published."
