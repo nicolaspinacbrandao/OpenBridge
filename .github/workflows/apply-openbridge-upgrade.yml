@@ -1,0 +1,97 @@
+
+name: Apply OpenBridge upgrade
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: openbridge-upgrade-main
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    name: Apply, validate and commit OpenBridge 0.5.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Extract upgrade script from uploaded ZIP
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          archive = Path("OpenBridge-0.5.0-upgrade.zip")
+
+          if not archive.is_file():
+              raise SystemExit(
+                  "Envie OpenBridge-0.5.0-upgrade.zip para a raiz do repositório."
+              )
+
+          with zipfile.ZipFile(archive) as bundle:
+              member = "apply_openbridge_upgrade.py"
+
+              if member not in bundle.namelist():
+                  raise SystemExit(
+                      "O ZIP não contém apply_openbridge_upgrade.py."
+                  )
+
+              Path(member).write_bytes(bundle.read(member))
+          PY
+
+      - name: Apply guarded source transformations
+        run: python apply_openbridge_upgrade.py
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install test and lint tools
+        run: python -m pip install -r requirements.txt pytest ruff
+
+      - name: Compile Python
+        run: python -m compileall -q app tests
+
+      - name: Lint
+        run: ruff check app tests
+
+      - name: Run tests
+        env:
+          APP_ENV: development
+          DATABASE_URL: sqlite:///./upgrade-test.db
+        run: pytest -v
+
+      - name: Validate browser JavaScript
+        run: node --check app/static/app.js
+
+      - name: Build production container
+        run: docker build -t openbridge:0.5.0 .
+
+      - name: Commit validated source
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add app tests Dockerfile render.yaml .env.example README.md
+
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+
+          git commit -m "feat: OpenBridge 0.5.0 AI workspace upgrade"
+          git push origin HEAD:main
