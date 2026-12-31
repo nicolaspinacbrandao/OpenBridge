@@ -3,7 +3,7 @@ name: Import OpenBridge Source
 on:
   push:
     paths:
-      - "OpenBridge-0.2.0-source.zip"
+      - "OpenBridge-0.3.0-source.zip"
   workflow_dispatch:
 
 permissions:
