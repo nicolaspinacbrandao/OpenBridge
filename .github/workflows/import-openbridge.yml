@@ -48,7 +48,7 @@ jobs:
           import sys
           import zipfile
 
-          archive = Path("OpenBridge-0.2.0-source.zip")
+          archive = Path("OpenBridge-0.4.0-source.zip")
           staging = Path(".openbridge-import")
 
           if not archive.is_file():
