@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <meta name="description" content="OpenBridge — AI-assisted open-source software engineering, powered by NVIDIA Nemotron.">
+  <title>OpenBridge — AI Software Engineering</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="OpenBridge home">
+      <span class="brand-mark"><span></span><span></span><span></span></span>
+      <span>open<span class="brand-accent">bridge</span></span>
+      <span class="version">0.2.0</span>
+    </a>
+    <div class="topbar-right">
+      <span id="connectionStatus" class="status-pill"><i></i> Verificando serviço</span>
+      <a class="github-link" href="https://github.com" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <div class="eyebrow"><span class="eyebrow-line"></span> OPEN-SOURCE AI ENGINEERING</div>
+      <h1>Do código à <span>solução.</span></h1>
+      <p class="hero-copy">Entenda seus repositórios, encontre riscos e converse com uma IA que trabalha com evidências do seu código.</p>
+      <div class="hero-tags"><span>◆ NVIDIA Nemotron</span><span>◆ GitHub Pull Requests</span><span>◆ Streaming</span></div>
+    </section>
+
+    <section class="workspace">
+      <aside class="sidebar panel">
+        <div class="panel-heading"><span class="section-icon">01</span><div><h2>Novo diagnóstico</h2><p>Conecte um repositório GitHub</p></div></div>
+        <form id="analyzeForm" class="form-stack">
+          <label for="repoUrl">URL DO REPOSITÓRIO</label>
+          <input id="repoUrl" type="url" placeholder="https://github.com/owner/project" required autocomplete="url">
+          <div class="field-note">Repositórios públicos funcionam sem token.</div>
+          <label for="githubToken">GITHUB TOKEN <span class="optional">OPCIONAL</span></label>
+          <input id="githubToken" type="password" placeholder="github_pat_…" autocomplete="off">
+          <div class="field-note">Para projetos privados: Para repositório privado: Contents: Read-only. Para abrir PR: Contents e Pull requests com Read and write. O token não é armazenado pelo servidor.</div>
+          <button id="analyzeButton" class="button button-primary" type="submit"><span>⌕</span> Analisar repositório <b>↗</b></button>
+        </form>
+        <div class="sidebar-divider"></div>
+        <div class="privacy-note"><span class="lock-icon">◈</span><div><strong>Leitura segura</strong><p>O OpenBridge não executa nem altera arquivos. Os trechos selecionados são enviados à NVIDIA para análise; a ocultação de segredos é uma proteção de melhor esforço, não uma garantia.</p></div></div>
+        <div class="model-card"><div class="model-top"><span class="model-dot"></span> MODELO ATIVO</div><strong>Nemotron 3 Ultra</strong><span id="modelName" class="model-id">nvidia/nemotron-3-ultra-550b-a55b</span><div class="model-bottom"><span>NVIDIA NIM</span><span>STREAMING</span></div></div>
+      </aside>
+
+      <section class="main-column">
+        <div class="panel overview-panel">
+          <div class="panel-heading overview-heading"><span class="section-icon">02</span><div><h2>Visão do projeto</h2><p id="overviewSubtitle">Aguardando o primeiro repositório</p></div><span id="repoBadge" class="neutral-badge">SEM PROJETO</span></div>
+          <div id="emptyState" class="empty-state"><div class="empty-graphic"><span>⌘</span><i></i><i></i><i></i></div><strong>Seu próximo projeto começa aqui.</strong><p>Informe um link do GitHub para receber um diagnóstico técnico fundamentado na estrutura e nos arquivos do repositório.</p></div>
+          <div id="repoOverview" class="repo-overview hidden">
+            <div class="repo-title-row"><div><div id="repoName" class="repo-name">—</div><p id="repoDescription">—</p></div><a id="repoLink" href="#" target="_blank" rel="noopener">Abrir ↗</a></div>
+            <div class="stats-grid">
+              <div class="stat"><span>ARQUIVOS NO TREE</span><strong id="statTree">—</strong></div>
+              <div class="stat"><span>ARQUIVOS LIDOS</span><strong id="statRead">—</strong></div>
+              <div class="stat"><span>LINGUAGEM</span><strong id="statLanguage">—</strong></div>
+              <div class="stat"><span>BRANCH PADRÃO</span><strong id="statBranch">—</strong></div>
+            </div>
+            <div class="findings-header"><h3>Verificações automáticas</h3><span id="findingCount">0 itens</span></div>
+            <div id="findingsList" class="findings-list"></div>
+          </div>
+        </div>
+
+        <div class="panel analysis-panel">
+          <div class="panel-heading"><span class="section-icon">03</span><div><h2>Revisão inteligente</h2><p>Análise gerada pelo Nemotron com base nos arquivos selecionados</p></div><span class="live-indicator"><i></i> LIVE</span></div>
+          <div id="analysisOutput" class="output-area"><div class="placeholder-line">A análise aparecerá aqui após conectar um repositório.</div></div>
+          <div id="analysisStatus" class="stream-status hidden"><span class="spinner"></span><span>O Nemotron está analisando o projeto…</span></div>
+        </div>
+
+        <div class="panel chat-panel">
+          <div class="panel-heading"><span class="section-icon">04</span><div><h2>Converse com o projeto</h2><p>Faça perguntas considerando o contexto analisado</p></div></div>
+          <div id="chatMessages" class="chat-messages"><div class="chat-welcome"><span class="assistant-avatar">OB</span><div><strong>OpenBridge Assistant</strong><p>Depois da análise, pergunte sobre arquitetura, bugs, prioridades ou possíveis correções.</p></div></div></div>
+          <form id="chatForm" class="chat-form">
+            <textarea id="chatInput" rows="1" placeholder="Ex.: Quais são os três riscos técnicos mais importantes?" disabled></textarea>
+            <button id="chatButton" type="submit" disabled aria-label="Enviar mensagem">↑</button>
+          </form>
+          <div class="chat-footnote"><span>ENTER para enviar · SHIFT + ENTER para nova linha</span><span>Respostas podem conter erros; revise antes de aplicar.</span></div>
+        </div>
+
+        <div class="panel fix-panel">
+          <div class="panel-heading"><span class="section-icon">05</span><div><h2>Correção automática</h2><p>Gere uma proposta, revise o diff e abra um Pull Request</p></div><span class="neutral-badge">REVISÃO OBRIGATÓRIA</span></div>
+          <form id="fixForm" class="form-stack">
+            <label for="fixInstructions">O QUE DEVE SER CORRIGIDO?</label>
+            <textarea id="fixInstructions" rows="3" placeholder="Ex.: Corrija o erro de compilação em AudioOutput, preserve compatibilidade e adicione um teste para o conversor." required minlength="8" maxlength="4000" disabled></textarea>
+            <button id="prepareFixButton" class="button button-primary" type="submit" disabled><span>✦</span> Preparar correção <b>↗</b></button>
+          </form>
+          <div id="fixStatus" class="stream-status hidden"><span class="spinner"></span><span>O Nemotron está preparando uma proposta revisável…</span></div>
+          <div id="fixPreview" class="fix-preview hidden">
+            <div class="fix-summary"><span class="model-top">PROPOSTA DO NEMOTRON</span><strong id="fixSummary"></strong><p id="fixExpiry"></p></div>
+            <div id="fixChanges" class="fix-changes"></div>
+            <div class="fix-actions">
+              <button id="createPrButton" class="button button-primary" type="button">Criar Pull Request no GitHub <b>↗</b></button>
+              <button id="discardFixButton" class="button button-secondary" type="button">Descartar proposta</button>
+            </div>
+            <p class="field-note">O token informado acima deve ter Contents: Read and write e Pull requests: Read and write. O OpenBridge cria uma branch separada; a branch principal não é modificada. Revise o PR e os testes antes de aceitar.</p>
+          </div>
+          <div id="prResult" class="pr-result hidden" role="status"></div>
+        </div>
+      </section>
+    </section>
+    <footer><span>OPENBRIDGE <b>·</b> OPEN-SOURCE AI SOFTWARE ENGINEERING</span><span>Powered by NVIDIA Nemotron 3 Ultra · GitHub PR workflow</span></footer>
+  </main>
+
+  <div id="accessModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="accessTitle">
+    <form id="accessForm" class="modal-card">
+      <div class="modal-symbol">◈</div><div class="eyebrow">PROTECTED INSTANCE</div>
+      <h2 id="accessTitle">Acesso ao OpenBridge</h2>
+      <p>Esta instância exige um token de acesso. Ele ficará apenas nesta sessão do navegador.</p>
+      <label for="accessToken">ACCESS TOKEN</label><input id="accessToken" type="password" autocomplete="current-password" required>
+      <div id="accessError" class="form-error hidden">Token inválido. Verifique e tente novamente.</div>
+      <button class="button button-primary" type="submit">Entrar <b>↗</b></button>
+    </form>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

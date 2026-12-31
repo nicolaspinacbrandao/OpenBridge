@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: openbridge
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: OPENBRIDGE_ACCESS_TOKEN
+        sync: false
+      - key: NVIDIA_MODEL
+        value: nvidia/nemotron-3-ultra-550b-a55b
+      - key: NVIDIA_BASE_URL
+        value: https://integrate.api.nvidia.com/v1
+      - key: APP_ENV
+        value: production
+      - key: NVIDIA_ENABLE_THINKING
+        value: "true"

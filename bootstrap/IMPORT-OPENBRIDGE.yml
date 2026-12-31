@@ -1,0 +1,137 @@
+name: Import OpenBridge source from ZIP
+
+on:
+  push:
+    paths:
+      - OpenBridge-0.2.0-source.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: openbridge-source-import
+  cancel-in-progress: false
+
+jobs:
+  import-source:
+    name: Extract and install the complete source tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP safely and install source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path, PurePosixPath
+          import shutil
+          import stat
+          import sys
+          import zipfile
+
+          archive = Path("OpenBridge-0.2.0-source.zip")
+          if not archive.is_file():
+              print("Source ZIP is absent; import already completed or no archive was uploaded.")
+              sys.exit(0)
+
+          destination = Path(".openbridge-import")
+          shutil.rmtree(destination, ignore_errors=True)
+          destination.mkdir(parents=True, exist_ok=True)
+
+          max_files = 5000
+          max_file_bytes = 25 * 1024 * 1024
+          max_total_bytes = 100 * 1024 * 1024
+
+          with zipfile.ZipFile(archive) as package:
+              entries = [item for item in package.infolist() if not item.is_dir()]
+              if len(entries) > max_files:
+                  raise SystemExit("ZIP contains too many files; refusing extraction.")
+              total_size = sum(item.file_size for item in entries)
+              if total_size > max_total_bytes:
+                  raise SystemExit("ZIP exceeds the 100 MB expanded-size limit.")
+
+              for item in entries:
+                  name = item.filename.replace(chr(92), "/")
+                  relative = PurePosixPath(name)
+                  unix_mode = item.external_attr >> 16
+                  if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
+                      raise SystemExit(f"Unsafe ZIP path rejected: {item.filename}")
+                  if stat.S_ISLNK(unix_mode):
+                      raise SystemExit(f"ZIP symlink rejected: {item.filename}")
+                  if item.file_size > max_file_bytes:
+                      raise SystemExit(f"File exceeds the 25 MB limit: {item.filename}")
+
+                  output = destination.joinpath(*relative.parts)
+                  output.parent.mkdir(parents=True, exist_ok=True)
+                  with package.open(item, "r") as source, output.open("wb") as target:
+                      shutil.copyfileobj(source, target)
+
+          candidates = [
+              path.parent.parent
+              for path in destination.rglob("app/main.py")
+              if (path.parent.parent / "requirements.txt").is_file()
+          ]
+          roots = list(dict.fromkeys(candidates))
+          if len(roots) != 1:
+              raise SystemExit("Could not identify exactly one OpenBridge source root in the ZIP.")
+
+          source_root = roots[0]
+          required = ["app/main.py", "tests", "requirements.txt", "Dockerfile", "render.yaml"]
+          missing = [entry for entry in required if not (source_root / entry).exists()]
+          if missing:
+              raise SystemExit("Source archive is incomplete: " + ", ".join(missing))
+
+          for source in source_root.rglob("*"):
+              if source.is_dir():
+                  continue
+              relative = source.relative_to(source_root)
+              if ".git" in relative.parts or "__pycache__" in relative.parts:
+                  continue
+              target = Path(".").joinpath(*relative.parts)
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(source, target)
+
+          shutil.rmtree(destination, ignore_errors=True)
+          archive.unlink()
+          print("OpenBridge source extracted. The archive has been removed from the repository.")
+          PY
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install application and validation dependencies
+        run: python -m pip install -r requirements.txt pytest ruff
+
+      - name: Compile Python source
+        run: python -m compileall -q app tests
+
+      - name: Lint source
+        run: ruff check app tests
+
+      - name: Run automated tests
+        run: pytest
+
+      - name: Build Docker image
+        run: docker build -t openbridge:0.2.0-import .
+
+      - name: Commit complete source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git commit -m "Import OpenBridge 0.2.0 complete source"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
