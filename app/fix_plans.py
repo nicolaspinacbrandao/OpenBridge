@@ -1,4 +1,4 @@
-"""Validation and short-lived storage for AI-generated source changes."""
+"""Validation and short-lived storage for AI-generated source replacements."""
 from __future__ import annotations
 
 import secrets
@@ -18,8 +18,8 @@ ALLOWED_SUFFIXES = {
     ".rs", ".c", ".h", ".cpp", ".hpp", ".cs", ".php", ".rb",
 }
 BLOCKED_PARTS = {
-    ".git", ".env", "node_modules", "vendor", "dist", "build", "target",
-    "secrets", "credentials",
+    ".git", ".github", ".env", "node_modules", "vendor", "dist", "build", "target",
+    "secrets", "credentials", ".venv", "venv",
 }
 BLOCKED_PREFIXES = (".github/workflows/", ".github/actions/")
 
@@ -34,7 +34,7 @@ class ProposedChange(BaseModel):
     @classmethod
     def reject_null_bytes(cls, value: str) -> str:
         if "\x00" in value:
-            raise ValueError("O conteúdo proposto contém bytes nulos e não pode ser aplicado como arquivo de texto.")
+            raise ValueError("O conteúdo proposto contém bytes nulos.")
         return value
 
     @field_validator("path")
@@ -44,11 +44,9 @@ class ProposedChange(BaseModel):
         normalized = value.replace("\\", "/")
         parts = normalized.split("/")
         if (
-            path.is_absolute()
-            or normalized.startswith("/")
-            or "\\" in value
+            path.is_absolute() or normalized.startswith("/") or "\\" in value
             or any(part in {"", ".", ".."} for part in parts)
-            or any(part.lower() in BLOCKED_PARTS for part in parts)
+            or any(part.lower() in BLOCKED_PARTS or part.lower().startswith(".env.") for part in parts)
             or normalized.lower().startswith(BLOCKED_PREFIXES)
             or path.suffix.lower() not in ALLOWED_SUFFIXES
         ):
@@ -81,65 +79,52 @@ class FixPlan(BaseModel):
 
 
 def validate_plan_against_snapshot(plan: FixPlan, files: dict[str, str]) -> FixPlan:
-    """Only allow full replacements of files actually included in the analyzed snapshot."""
     for change in plan.changes:
         original = files.get(change.path)
         if original is None:
-            raise ValueError(
-                f"O arquivo {change.path} não fazia parte da análise. Faça uma nova análise antes de alterá-lo."
-            )
+            raise ValueError(f"O arquivo {change.path} não fazia parte da análise atual.")
         if "[REDACTED" in original:
-            raise ValueError(
-                f"O arquivo {change.path} contém credenciais ocultadas. Remova/rotacione os segredos e faça nova análise antes de alterá-lo."
-            )
+            raise ValueError(f"O arquivo {change.path} contém credenciais ocultadas e não pode ser alterado.")
         if change.content == original:
             raise ValueError(f"O modelo não propôs mudanças efetivas para {change.path}.")
-        if len(change.content) > MAX_FILE_CHARS:
-            raise ValueError(f"O conteúdo de {change.path} ultrapassa o limite permitido.")
         redacted, found_secret = redact_secrets(change.content)
         if found_secret:
-            raise ValueError(
-                f"A alteração proposta para {change.path} parece conter uma credencial. A proposta foi bloqueada."
-            )
+            raise ValueError(f"A alteração proposta para {change.path} parece conter uma credencial.")
         change.content = redacted
     return plan
 
 
 class FixPlanStore:
-    """Temporary plans; never stores GitHub access tokens."""
+    """Temporary plans are isolated by account and never store GitHub tokens."""
 
-    def __init__(self, ttl_seconds: int = 1800, max_items: int = 20):
+    def __init__(self, ttl_seconds: int = 3600, max_items: int = 250):
         self.ttl_seconds = ttl_seconds
         self.max_items = max_items
         self._items: dict[str, dict] = {}
 
-    def put(self, plan: FixPlan, repository: dict, base_sha: str) -> str:
+    def put(self, plan: FixPlan, repository: dict, base_sha: str, owner_id: str | None = None) -> str:
         self._purge()
         plan_id = secrets.token_urlsafe(24)
         self._items[plan_id] = {
-            "created_at": time.time(),
-            "plan": plan,
-            "repository": dict(repository),
-            "base_sha": base_sha,
+            "created_at": time.time(), "owner_id": owner_id,
+            "plan": plan, "repository": dict(repository), "base_sha": base_sha,
         }
         while len(self._items) > self.max_items:
             oldest = min(self._items, key=lambda key: self._items[key]["created_at"])
             self._items.pop(oldest, None)
         return plan_id
 
-    def get(self, plan_id: str) -> dict | None:
+    def get(self, plan_id: str, owner_id: str | None = None) -> dict | None:
         self._purge()
         item = self._items.get(plan_id)
-        return dict(item) if item else None
+        if not item or (owner_id is not None and item.get("owner_id") != owner_id):
+            return None
+        return dict(item)
 
     def delete(self, plan_id: str) -> None:
         self._items.pop(plan_id, None)
 
     def _purge(self) -> None:
         now = time.time()
-        expired = [
-            key for key, value in self._items.items()
-            if now - value["created_at"] > self.ttl_seconds
-        ]
-        for key in expired:
+        for key in [k for k, v in self._items.items() if now - v["created_at"] > self.ttl_seconds]:
             self._items.pop(key, None)

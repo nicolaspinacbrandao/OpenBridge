@@ -1,33 +1,59 @@
-# OpenBridge
+# OpenBridge 0.4.0
 
-**Plataforma open source de engenharia de software assistida por IA, usando NVIDIA Nemotron 3 Ultra.**
+**Seu workspace de engenharia de software com IA, usando NVIDIA Nemotron e GitHub.**
 
-O OpenBridge conecta repositórios do GitHub ao Nemotron para analisar código, conversar sobre o projeto e preparar correções supervisionadas que podem virar Pull Requests.
+A versão 0.4.0 adiciona uma fábrica de projetos Minecraft para gerar plugins Paper e mods Fabric por descrição, criar o repositório na conta GitHub do usuário e compilar JARs no GitHub Actions. Mantém contas individuais, histórico por usuário, credenciais GitHub criptografadas, operações supervisionadas em vários arquivos e instalação PWA da 0.3.0. A análise de repositórios, conversa com contexto, plano de correção e criação de Pull Requests da 0.2.0 continuam presentes.
 
-> Versão 0.2.0 — MVP funcional de análise e reparo supervisionado. A IA não faz merge nem altera a branch principal.
+## Novidades
 
-## Funcionalidades
+- Cadastro e login por e-mail e senha. Cada conta possui projetos, sessões, limites de uso e credenciais GitHub isolados.
+- Senhas armazenadas com hash scrypt. Sessões usam tokens aleatórios opacos, armazenados no banco somente como SHA-256, cookies `HttpOnly`, `SameSite=Lax` e proteção CSRF.
+- Tokens GitHub criptografados em repouso com Fernet derivado de `SECRET_KEY`. Eles não são enviados ao Nemotron nem ficam no JavaScript do navegador.
+- PostgreSQL para persistir contas, sessões, projetos, credenciais GitHub e contadores de uso. SQLite é destinado somente ao desenvolvimento local.
+- Análise técnica, histórico dos projetos, chat por streaming e correções supervisionadas. O scanner também verifica sintaxe de Python e estrutura de JSON/TOML/XML sem executar código do projeto, além de sinalizar padrões de risco em Python como `shell=True`, `eval`/`exec` e desativação da verificação TLS.
+- A IA pode propor criação, atualização e exclusão de arquivos, além de criar/remover diretórios. Cada plano é limitado a oito operações, validado contra a árvore analisada, inspecionado em busca de credenciais e exibido para revisão.
+- A publicação cria uma branch separada e um Pull Request. A branch padrão não é alterada diretamente. O commit-base é conferido antes e depois da publicação.
+- Limites diários por usuário, limitação de tentativas de cadastro/login, cabeçalhos de segurança e interface responsiva com animações.
+- Instalação PWA por navegador compatível, além de opções Docker e Render.
 
-- Interface web responsiva, utilizável pelo celular.
-- Leitura de repositórios públicos e privados do GitHub.
-- Análise técnica e verificações heurísticas de CI, testes, README, wrappers e possíveis credenciais.
-- Chat com contexto do repositório analisado.
-- Correção assistida pelo Nemotron: descrição do problema, geração de proposta, diff para revisão e criação de Pull Request.
-- Cada proposta só pode substituir até quatro arquivos de texto que fizeram parte da análise atual.
-- Arquivos de segredos, binários e `.github/workflows` são bloqueados para edição automática.
-- O OpenBridge cria uma branch `openbridge/fix/...`, cria um commit e abre um PR. A branch principal não é modificada.
-- A branch base é conferida novamente antes do commit; se mudou desde a análise, o fluxo para e pede nova análise.
-- Os testes configurados no GitHub Actions podem rodar no PR. O OpenBridge não executa código do repositório no servidor.
-- Proteção opcional da instância por `OPENBRIDGE_ACCESS_TOKEN`.
-- Docker, Render Blueprint e GitHub Actions CI.
+## Fábrica Minecraft: criar plugins e mods por descrição
+
+Na seção **Criar plugin / mod**, o usuário escolhe Paper (plugin) ou Fabric (mod), informa o nome do repositório, a versão do Minecraft, Java, visibilidade e descreve o que deseja. O OpenBridge usa o Nemotron para gerar as classes e recursos do projeto, prepara os arquivos Gradle e o workflow de build, cria o repositório na conta GitHub conectada e envia os arquivos em um commit.
+
+- Paper: gera `plugin.yml`, projeto Gradle Kotlin DSL, classe Java principal e classes/recursos adicionais.
+- Fabric: consulta as versões compatíveis do Loader, Loom, Yarn (quando aplicável) e Fabric API nos serviços oficiais do ecossistema, depois gera `fabric.mod.json`, Gradle e código Java.
+- O GitHub Actions executa `gradle --no-daemon clean build` num runner isolado (incluindo os testes JUnit gerados) e publica o JAR principal como Artifact por 30 dias. Abra a aba **Actions**, selecione a execução mais recente e baixe o artifact. O workflow não inclui o `-sources.jar` para não confundir o arquivo instalável.
+- Os repositórios são privados por padrão. A visibilidade pública exige escolha explícita.
+- A compilação não ocorre dentro do servidor web OpenBridge. O workflow gerado tem apenas `contents: read` e não recebe as chaves da NVIDIA nem tokens salvos no OpenBridge.
+
+Para criar repositórios e enviar o workflow, o Fine-grained Personal Access Token precisa de **Repository creation: Read and write** (ou **Administration: Read and write**), **Contents: Read and write**, **Workflows: Read and write** e metadados de leitura. Limite o token à sua conta/recursos que realmente precisam de acesso e mantenha-o criptografado em **Integrações**. Documentação: [permissões para criar repositórios](https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user) e [permissões dos Fine-grained tokens](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens).
+
+A primeira edição suporta Paper e Fabric. Forge e NeoForge ainda não estão incluídos. A geração por IA não garante que toda ideia complexa compile na primeira tentativa: o status real é o resultado do workflow. Quando um build falha, revise o log do Actions e corrija a proposta antes de distribuir o JAR.
+
+## Migração da versão 0.2.0
+
+A versão 0.3.0 introduziu contas individuais e substituiu o token global `OPENBRIDGE_ACCESS_TOKEN` por cadastro e login individuais. Depois da atualização, remova essa variável antiga das configurações do Render; ela não é mais usada. Configure `DATABASE_URL` com PostgreSQL persistente e mantenha `SECRET_KEY` estável para preservar a capacidade de descriptografar tokens GitHub já salvos. Como a 0.3.0 cria novas tabelas, o banco pode começar vazio sem afetar o código antigo.
+
+**Segurança da chave NVIDIA:** se uma chave foi compartilhada em conversa, issue ou commit, revogue-a no painel NVIDIA e crie outra. Configure somente a nova chave no ambiente privado do servidor.
+
+## Limites e segurança
+
+O OpenBridge não executa código do repositório no servidor. Não roda comandos Gradle, Maven, npm, shell ou Python recebidos do projeto. As operações são propostas pela IA, validadas no servidor e mostradas ao usuário; só são publicadas quando o usuário solicita a criação do Pull Request. Revise o diff e todos os checks do GitHub Actions antes de fazer merge.
+
+O contexto dos arquivos e os planos de alteração ficam temporariamente na memória do servidor (padrão de uma hora). Dados da conta e metadados do projeto ficam persistidos no PostgreSQL, mas uma recarga de página ou reinício do serviço pode exigir uma nova análise antes de continuar conversando ou gerar alterações. O histórico guarda o relatório concluído, não uma cópia integral dos arquivos do repositório.
+
+O cadastro ainda não envia e-mail de verificação nem oferece recuperação de senha por e-mail. Antes de tratar o serviço como SaaS público gerenciado, configure um provedor transacional de e-mail e um fluxo de recuperação. A limitação de tentativas de login é por processo; instalações maiores também devem usar gateway/WAF e rate limit compartilhado.
+
+O scanner é heurístico e não garante que o projeto esteja seguro, correto ou compilável. A IA pode errar. Inferência, cotas e custos dependem da conta configurada na NVIDIA.
 
 ## Requisitos
 
-- Python 3.12+ para executar localmente.
-- Uma chave NVIDIA para o endpoint Nemotron.
-- GitHub Fine-grained Personal Access Token para ler repositórios privados e/ou abrir Pull Requests.
+- Python 3.12+ para execução direta, ou Docker.
+- Chave NVIDIA válida com acesso ao modelo Nemotron configurado.
+- PostgreSQL persistente para hospedagem pública multiusuário.
+- Token Fine-grained do GitHub opcional para repositórios privados e publicação de Pull Requests.
 
-## Como iniciar localmente
+## Executar localmente
 
 ```bash
 python -m venv .venv
@@ -36,81 +62,90 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Configure `NVIDIA_API_KEY` em `.env` e inicie:
+Coloque uma chave NVIDIA nova no `.env` e inicie:
 
 ```bash
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Abra `http://127.0.0.1:8000`.
+Abra `http://127.0.0.1:8000`. O SQLite local cria `openbridge.db` na pasta de execução. Não use esse banco local para hospedar o serviço publicamente.
 
-## NVIDIA Nemotron
+## Instalar no Android/celular
+
+O aplicativo é uma PWA, não um APK nativo. Publique em HTTPS e abra o endereço no Chrome do Android. Use o botão **Instalar** no topo do OpenBridge ou o menu `⋮` do Chrome → **Instalar app** / **Adicionar à tela inicial** (o texto varia conforme o navegador). O app ganha um ícone na tela inicial e abre em uma janela própria. A disponibilidade do prompt depende do navegador.
+
+## Docker
+
+```bash
+docker build -t openbridge:0.4.0 .
+docker run --rm -p 8000:8000 \
+  -e NVIDIA_API_KEY="$NVIDIA_API_KEY" \
+  -e SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+  -e DATABASE_URL="postgresql+psycopg://USUARIO:SENHA@HOST:5432/openbridge" \
+  -e APP_ENV=production \
+  openbridge:0.4.0
+```
+
+O PostgreSQL precisa existir e estar acessível ao container. Guarde os segredos na plataforma de hospedagem, não na imagem nem no repositório.
+
+## Render
+
+1. Crie ou escolha um banco PostgreSQL persistente no Render ou em outro provedor confiável.
+2. Importe o repositório no Render em **New → Blueprint**.
+3. Nas variáveis do serviço web, configure `DATABASE_URL` com a URL de conexão do PostgreSQL (prefira a URL interna/privada do provedor quando disponível).
+4. Configure `NVIDIA_API_KEY` com uma chave NVIDIA nova e válida. Mantenha `SECRET_KEY` gerada pelo Render; não a troque sem planejamento, pois os tokens GitHub salvos foram criptografados com ela.
+5. Confirme `APP_ENV=production`, publique e abra o endereço HTTPS.
+
+O Blueprint não cria automaticamente um banco pago. Sem `DATABASE_URL` ou com SQLite em produção, o serviço interrompe a inicialização em vez de salvar contas em um disco efêmero. Uma instância web gratuita pode dormir quando fica ociosa; disponibilidade e tempo de retomada dependem do plano do provedor.
+
+## NVIDIA
 
 Configuração padrão:
 
 ```dotenv
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_MODEL=nvidia/nemotron-3-ultra-550b-a55b
-NVIDIA_MAX_TOKENS=8192
-NVIDIA_TEMPERATURE=0.6
+NVIDIA_MAX_TOKENS=12288
+NVIDIA_TEMPERATURE=0.35
 NVIDIA_ENABLE_THINKING=true
 ```
 
-A integração usa o SDK Python `openai` com `AsyncOpenAI`. Respostas de chat e análise são transmitidas em streaming. Propostas de correção pedem JSON na instrução e validam a resposta com Pydantic antes de permitir o PR. O campo interno `reasoning_content` não é mostrado ao usuário. A chave NVIDIA fica exclusivamente no servidor.
+O servidor envia ao navegador somente o conteúdo normal da resposta, não os campos internos de raciocínio. A chave da NVIDIA permanece no servidor.
 
-## GitHub: permissões necessárias
+## GitHub
 
-Para repositórios públicos, a leitura pode ser feita sem token. Para repositórios privados, use um token Fine-grained limitado ao repositório necessário, com `Metadata: Read-only` e `Contents: Read-only`.
+Conecte um Fine-grained Personal Access Token em **Integrações**. Conceda acesso somente aos repositórios necessários:
 
-Para abrir Pull Requests, o token precisa das permissões adicionais:
+- Metadados do repositório: somente leitura.
+- Contents: somente leitura para analisar.
+- Contents: leitura e escrita para criar branches/commits de PR.
+- Pull requests: leitura e escrita para abrir PRs.
+- Repository creation: leitura e escrita para criar repositórios pessoais.
+- Workflows: leitura e escrita para instalar o workflow de compilação na nova origem.
 
-- `Contents: Read and write`
-- `Pull requests: Read and write`
-- `Metadata: Read-only`
+Os tokens são individuais e criptografados em repouso. O usuário pode desconectar/remover o token nas configurações. Não use o token de importação do repositório como token de integração de cada pessoa.
 
-O token é enviado pelo navegador via HTTPS nas solicitações necessárias e não é persistido pelo OpenBridge, não é incluído no prompt do modelo e não é guardado nos snapshots. Não o cole em README, código ou issues. Use um token com acesso somente aos repositórios que deseja administrar.
+## Variáveis principais
 
-## Fluxo de correção e Pull Request
-
-1. Analise um repositório.
-2. Na seção **Correção automática**, descreva o erro e o resultado esperado.
-3. O Nemotron prepara um plano estruturado. O servidor valida os caminhos, limita os arquivos e bloqueia possíveis segredos.
-4. Revise o diff apresentado na interface.
-5. Informe um Fine-grained token com as permissões de escrita e confirme **Criar Pull Request**.
-6. O OpenBridge cria uma branch isolada, gera um commit e abre o PR.
-7. O GitHub Actions executa os testes definidos no workflow. Revise o diff e o resultado dos checks antes de fazer merge.
-
-A versão 0.2.0 não executa Gradle, Maven, npm, scripts Python ou qualquer código vindo do repositório. A validação automática do projeto acontece nos workflows do próprio GitHub, sujeita às permissões e configurações do repositório. O modelo pode errar; o PR é uma proposta que exige revisão humana.
-
-## Deploy no Render
-
-1. Importe o repositório no Render usando **New → Blueprint**.
-2. O Render lerá `render.yaml` e construirá o Docker.
-3. Defina `NVIDIA_API_KEY` e um valor forte para `OPENBRIDGE_ACCESS_TOKEN` nas configurações secretas.
-4. Mantenha `APP_ENV=production` e publique usando HTTPS.
-
-Nunca publique uma instância na internet sem `OPENBRIDGE_ACCESS_TOKEN`, controle de acesso adicional e limites de uso adequados. O token compartilhado é um bloqueio simples, não um sistema multiusuário completo.
+- `NVIDIA_API_KEY`: necessária para as funções de IA.
+- `DATABASE_URL`: SQLite local; PostgreSQL em produção.
+- `SECRET_KEY`: segredo único, com 32+ caracteres em produção; também protege os tokens GitHub armazenados.
+- `SESSION_DAYS`: duração da sessão (1–30 dias).
+- `DAILY_AI_LIMIT`: máximo de chamadas por ferramenta por usuário em janela móvel de 24 horas.
+- `DAILY_GLOBAL_AI_LIMIT`: limite total aproximado de chamadas de IA da instância em 24 horas, para conter abuso e proteger a cota do administrador.
+- `MAX_REPO_FILES`, `MAX_FILE_BYTES`, `MAX_CONTEXT_CHARS`: limites da análise do repositório.
+- `SNAPSHOT_TTL_SECONDS`: duração do contexto do repositório e dos planos na memória.
 
 ## Testes
 
 ```bash
 python -m compileall -q app tests
-python -m pip install pytest ruff
-ruff check app tests
+python -m pip install pytest
 pytest
 ```
 
-O GitHub Actions executa compile, lint, testes e build da imagem Docker em pushes e Pull Requests para a branch principal.
-
-## Limitações conhecidas
-
-- O contexto de análise e os planos de correção ficam em memória por tempo limitado (padrão de 30 minutos); reiniciar o serviço os apaga.
-- Repositórios grandes são amostrados conforme os limites de arquivos e contexto.
-- A IA só pode alterar arquivos de texto já analisados e permitidos pelo validador; no máximo quatro por plano.
-- Arquivos de workflow do GitHub, segredos, binários e arquivos não incluídos na análise não podem ser editados pelo fluxo automático.
-- A análise de segredos é heurística, não uma garantia. Revogue credenciais expostas.
-- A API NVIDIA, disponibilidade do modelo, cotas e preços dependem da NVIDIA.
+Após importar a atualização no GitHub, o workflow de CI executa compilação, lint, testes e build Docker. O Render está configurado para publicar somente depois de os checks do CI passarem, desde que o serviço esteja conectado à branch correta e a sincronização do Blueprint tenha aplicado essa configuração.
 
 ## Licença
 
-O código do OpenBridge é distribuído sob licença MIT. A API e o modelo NVIDIA Nemotron são serviços separados e seguem os termos da NVIDIA.
+MIT. APIs/modelos da NVIDIA e serviços do GitHub são produtos separados e seguem seus próprios termos.

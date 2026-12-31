@@ -3,17 +3,30 @@ services:
     name: openbridge
     runtime: docker
     plan: free
+    autoDeployTrigger: checksPass
     healthCheckPath: /api/health
     envVars:
       - key: NVIDIA_API_KEY
         sync: false
-      - key: OPENBRIDGE_ACCESS_TOKEN
+      - key: DATABASE_URL
         sync: false
+      - key: SECRET_KEY
+        generateValue: true
       - key: NVIDIA_MODEL
         value: nvidia/nemotron-3-ultra-550b-a55b
       - key: NVIDIA_BASE_URL
         value: https://integrate.api.nvidia.com/v1
-      - key: APP_ENV
-        value: production
+      - key: NVIDIA_MAX_TOKENS
+        value: "12288"
+      - key: NVIDIA_TEMPERATURE
+        value: "0.35"
       - key: NVIDIA_ENABLE_THINKING
         value: "true"
+      - key: SESSION_DAYS
+        value: "14"
+      - key: DAILY_AI_LIMIT
+        value: "35"
+      - key: DAILY_GLOBAL_AI_LIMIT
+        value: "500"
+      - key: APP_ENV
+        value: production

@@ -35,9 +35,7 @@ def test_fix_plan_rejects_unanalyzed_file():
 
 def test_fix_plan_rejects_redacted_source_files():
     with pytest.raises(ValueError, match="credenciais ocultadas"):
-        validate_plan_against_snapshot(
-            make_plan(), {"app/example.py": "API_TOKEN='[REDACTED]'\n"}
-        )
+        validate_plan_against_snapshot(make_plan(), {"app/example.py": "API_TOKEN='[REDACTED]'\n"})
 
 
 def test_fix_plan_rejects_credentials_in_generated_content():

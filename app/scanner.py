@@ -1,12 +1,15 @@
 """Safe, deterministic repository summarization helpers."""
 from __future__ import annotations
 
+import ast
+import json
 import re
+import tomllib
+import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 
-# Replace common credential formats before repository text is sent to the model.
 SECRET_PATTERNS = [
     re.compile(r"(?i)\bnvapi-[A-Za-z0-9_-]{20,}\b"),
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
@@ -70,6 +73,52 @@ def collect_findings(files: dict[str, str], tree_paths: list[str]) -> list[Findi
     lower_paths = {p.lower() for p in tree_paths}
     all_text = "\n".join(files.values())
 
+    for path, content in files.items():
+        suffix = PurePosixPath(path).suffix.lower()
+        try:
+            if suffix == ".py":
+                parsed = ast.parse(content, filename=path)
+                for node in ast.walk(parsed):
+                    if isinstance(node, ast.Call):
+                        function_name = node.func.id if isinstance(node.func, ast.Name) else (
+                            node.func.attr if isinstance(node.func, ast.Attribute) else ""
+                        )
+                        if function_name in {"eval", "exec"}:
+                            findings.append(Finding(
+                                "medium", "Dynamic Python execution detected",
+                                f"{path}:{getattr(node, 'lineno', '?')} chama {function_name}(); revise se a entrada pode ser controlada por usuário.",
+                            ))
+                        if any(keyword.arg == "shell" and isinstance(keyword.value, ast.Constant) and keyword.value.value is True for keyword in node.keywords):
+                            findings.append(Finding(
+                                "high", "Subprocess shell execution detected",
+                                f"{path}:{getattr(node, 'lineno', '?')} usa shell=True; valide rigorosamente os argumentos e evite concatenar entrada externa.",
+                            ))
+                        if any(keyword.arg == "verify" and isinstance(keyword.value, ast.Constant) and keyword.value.value is False for keyword in node.keywords):
+                            findings.append(Finding(
+                                "high", "TLS certificate verification disabled",
+                                f"{path}:{getattr(node, 'lineno', '?')} desativa verify; isso permite ataques de interceptação TLS.",
+                            ))
+            elif suffix == ".json":
+                json.loads(content)
+            elif suffix == ".toml":
+                tomllib.loads(content)
+            elif suffix == ".xml":
+                ElementTree.fromstring(content)
+        except SyntaxError as exc:
+            findings.append(Finding(
+                "high", "Python syntax error",
+                f"{path}:{exc.lineno or '?'}:{exc.offset or '?'} — {exc.msg}.",
+            ))
+        except json.JSONDecodeError as exc:
+            findings.append(Finding(
+                "high", "Invalid JSON document",
+                f"{path}:{exc.lineno}:{exc.colno} — {exc.msg}.",
+            ))
+        except tomllib.TOMLDecodeError as exc:
+            findings.append(Finding("high", "Invalid TOML document", f"{path} — {exc}."))
+        except ElementTree.ParseError as exc:
+            findings.append(Finding("high", "Invalid XML document", f"{path} — {exc}."))
+
     has_ci = any(p.startswith(".github/workflows/") for p in lower_paths)
     if not has_ci:
         findings.append(Finding("medium", "CI workflow not found", "No GitHub Actions workflow was detected. Add automated build and test checks."))
@@ -123,7 +172,6 @@ def build_repository_context(
     context = "\n".join(header)
     remaining = max(0, max_context_chars - len(context))
 
-    # Configuration and documentation files are useful context, so retain insertion order.
     for path, content in files.items():
         if remaining <= 500:
             break

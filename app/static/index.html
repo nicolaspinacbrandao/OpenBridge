@@ -2,122 +2,199 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101820">
-  <meta name="description" content="OpenBridge — AI-assisted open-source software engineering, powered by NVIDIA Nemotron.">
-  <title>OpenBridge — AI Software Engineering</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101112">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <meta name="description" content="OpenBridge — engenharia de software assistida por IA, com análise, correções, criação de projetos Minecraft e GitHub Pull Requests supervisionados.">
+  <title>OpenBridge — AI Software Workspace</title>
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
-  <header class="topbar">
-    <a class="brand" href="/" aria-label="OpenBridge home">
-      <span class="brand-mark"><span></span><span></span><span></span></span>
-      <span>open<span class="brand-accent">bridge</span></span>
-      <span class="version">0.2.0</span>
-    </a>
-    <div class="topbar-right">
-      <span id="connectionStatus" class="status-pill"><i></i> Verificando serviço</span>
-      <a class="github-link" href="https://github.com" target="_blank" rel="noopener">GitHub ↗</a>
-    </div>
-  </header>
-
-  <main class="shell">
-    <section class="hero">
-      <div class="eyebrow"><span class="eyebrow-line"></span> OPEN-SOURCE AI ENGINEERING</div>
-      <h1>Do código à <span>solução.</span></h1>
-      <p class="hero-copy">Entenda seus repositórios, encontre riscos e converse com uma IA que trabalha com evidências do seu código.</p>
-      <div class="hero-tags"><span>◆ NVIDIA Nemotron</span><span>◆ GitHub Pull Requests</span><span>◆ Streaming</span></div>
-    </section>
-
-    <section class="workspace">
-      <aside class="sidebar panel">
-        <div class="panel-heading"><span class="section-icon">01</span><div><h2>Novo diagnóstico</h2><p>Conecte um repositório GitHub</p></div></div>
-        <form id="analyzeForm" class="form-stack">
-          <label for="repoUrl">URL DO REPOSITÓRIO</label>
-          <input id="repoUrl" type="url" placeholder="https://github.com/owner/project" required autocomplete="url">
-          <div class="field-note">Repositórios públicos funcionam sem token.</div>
-          <label for="githubToken">GITHUB TOKEN <span class="optional">OPCIONAL</span></label>
-          <input id="githubToken" type="password" placeholder="github_pat_…" autocomplete="off">
-          <div class="field-note">Para projetos privados: Para repositório privado: Contents: Read-only. Para abrir PR: Contents e Pull requests com Read and write. O token não é armazenado pelo servidor.</div>
-          <button id="analyzeButton" class="button button-primary" type="submit"><span>⌕</span> Analisar repositório <b>↗</b></button>
-        </form>
-        <div class="sidebar-divider"></div>
-        <div class="privacy-note"><span class="lock-icon">◈</span><div><strong>Leitura segura</strong><p>O OpenBridge não executa nem altera arquivos. Os trechos selecionados são enviados à NVIDIA para análise; a ocultação de segredos é uma proteção de melhor esforço, não uma garantia.</p></div></div>
-        <div class="model-card"><div class="model-top"><span class="model-dot"></span> MODELO ATIVO</div><strong>Nemotron 3 Ultra</strong><span id="modelName" class="model-id">nvidia/nemotron-3-ultra-550b-a55b</span><div class="model-bottom"><span>NVIDIA NIM</span><span>STREAMING</span></div></div>
-      </aside>
-
-      <section class="main-column">
-        <div class="panel overview-panel">
-          <div class="panel-heading overview-heading"><span class="section-icon">02</span><div><h2>Visão do projeto</h2><p id="overviewSubtitle">Aguardando o primeiro repositório</p></div><span id="repoBadge" class="neutral-badge">SEM PROJETO</span></div>
-          <div id="emptyState" class="empty-state"><div class="empty-graphic"><span>⌘</span><i></i><i></i><i></i></div><strong>Seu próximo projeto começa aqui.</strong><p>Informe um link do GitHub para receber um diagnóstico técnico fundamentado na estrutura e nos arquivos do repositório.</p></div>
-          <div id="repoOverview" class="repo-overview hidden">
-            <div class="repo-title-row"><div><div id="repoName" class="repo-name">—</div><p id="repoDescription">—</p></div><a id="repoLink" href="#" target="_blank" rel="noopener">Abrir ↗</a></div>
-            <div class="stats-grid">
-              <div class="stat"><span>ARQUIVOS NO TREE</span><strong id="statTree">—</strong></div>
-              <div class="stat"><span>ARQUIVOS LIDOS</span><strong id="statRead">—</strong></div>
-              <div class="stat"><span>LINGUAGEM</span><strong id="statLanguage">—</strong></div>
-              <div class="stat"><span>BRANCH PADRÃO</span><strong id="statBranch">—</strong></div>
-            </div>
-            <div class="findings-header"><h3>Verificações automáticas</h3><span id="findingCount">0 itens</span></div>
-            <div id="findingsList" class="findings-list"></div>
-          </div>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/" aria-label="OpenBridge início">
+        <span class="brand-icon"><span></span><span></span><span></span></span>
+        <span>open<span class="brand-light">bridge</span></span>
+        <span class="version">0.4</span>
+      </a>
+      <button class="new-task" id="newTaskButton"><span class="plus">＋</span> Novo projeto <kbd>⌘ K</kbd></button>
+      <div class="side-label">SEU ESPAÇO</div>
+      <nav class="side-nav" aria-label="Navegação">
+        <button class="nav-item active" id="workspaceNav"><span class="nav-icon">⌂</span> Workspace</button>
+        <button class="nav-item" id="projectsNav"><span class="nav-icon">▤</span> Projetos <span class="nav-count" id="projectCount">0</span></button>
+        <button class="nav-item" id="factoryNav"><span class="nav-icon">✦</span> Criar plugin / mod</button>
+      </nav>
+      <div class="project-heading"><span>RECENTES</span><button id="refreshProjects" title="Atualizar projetos">↻</button></div>
+      <div class="project-list" id="projectList"><div class="project-empty">Seus projetos aparecerão aqui.</div></div>
+      <div class="sidebar-bottom">
+        <button class="nav-item" id="installSideButton"><span class="nav-icon">⇩</span> Instalar aplicativo</button>
+        <button class="nav-item" id="settingsButton"><span class="nav-icon">⚙</span> Integrações</button>
+        <div class="account-card">
+          <div class="user-avatar" id="userAvatar">O</div>
+          <div class="account-copy"><strong id="userEmail">Sua conta</strong><span>Conta pessoal</span></div>
+          <button id="logoutButton" class="icon-button" title="Sair da conta" aria-label="Sair">↗</button>
         </div>
+      </div>
+    </aside>
 
-        <div class="panel analysis-panel">
-          <div class="panel-heading"><span class="section-icon">03</span><div><h2>Revisão inteligente</h2><p>Análise gerada pelo Nemotron com base nos arquivos selecionados</p></div><span class="live-indicator"><i></i> LIVE</span></div>
-          <div id="analysisOutput" class="output-area"><div class="placeholder-line">A análise aparecerá aqui após conectar um repositório.</div></div>
-          <div id="analysisStatus" class="stream-status hidden"><span class="spinner"></span><span>O Nemotron está analisando o projeto…</span></div>
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu icon-button" id="mobileMenu" aria-label="Abrir menu">☰</button>
+        <div class="breadcrumb"><span>Workspace</span><span class="crumb-sep">/</span><strong id="currentBreadcrumb">Novo projeto</strong></div>
+        <div class="top-actions">
+          <div class="service-state" id="serviceState"><i></i><span>Conectando</span></div>
+          <button class="install-button" id="installButton"><span>⇩</span> Instalar</button>
+          <a class="github-button" href="https://github.com/nicolaspinacbrandao/OpenBridge" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
         </div>
+      </header>
 
-        <div class="panel chat-panel">
-          <div class="panel-heading"><span class="section-icon">04</span><div><h2>Converse com o projeto</h2><p>Faça perguntas considerando o contexto analisado</p></div></div>
-          <div id="chatMessages" class="chat-messages"><div class="chat-welcome"><span class="assistant-avatar">OB</span><div><strong>OpenBridge Assistant</strong><p>Depois da análise, pergunte sobre arquitetura, bugs, prioridades ou possíveis correções.</p></div></div></div>
-          <form id="chatForm" class="chat-form">
-            <textarea id="chatInput" rows="1" placeholder="Ex.: Quais são os três riscos técnicos mais importantes?" disabled></textarea>
-            <button id="chatButton" type="submit" disabled aria-label="Enviar mensagem">↑</button>
+      <section class="content-wrap">
+        <section class="welcome" id="welcome">
+          <div class="welcome-orb"><div class="orb-core">✳</div><span class="orb-ring ring-one"></span><span class="orb-ring ring-two"></span><span class="orb-spark spark-a"></span><span class="orb-spark spark-b"></span></div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span> SEU ENGENHEIRO DE SOFTWARE COM IA</div>
+          <h1>Construa melhor.<br><span>Resolva mais rápido.</span></h1>
+          <p class="welcome-copy">Conecte um repositório, entenda o código e transforme ideias em melhorias revisáveis. Tudo no mesmo workspace.</p>
+          <div class="feature-chips"><span>✦ Análise inteligente</span><span>⌘ Correções supervisionadas</span><span>⑂ GitHub integrado</span><span>⚒ Criador de plugins e mods</span></div>
+        </section>
+
+        <section class="start-card" id="startCard">
+          <div class="start-card-top"><div><div class="section-eyebrow">COMECE PELO SEU CÓDIGO</div><h2>Qual projeto vamos melhorar?</h2></div><span class="secure-tag"><span>●</span> Privado por conta</span></div>
+          <form id="startForm" class="start-form">
+            <label class="field-label" for="repoUrl">URL DO REPOSITÓRIO GITHUB</label>
+            <div class="repo-input-wrap"><span class="repo-symbol">⌘</span><input id="repoUrl" type="url" placeholder="https://github.com/usuario/projeto" autocomplete="url" required><button type="submit" class="primary-button" id="analyzeButton">Analisar projeto <span>↗</span></button></div>
+            <div class="start-form-foot"><span>Repositórios públicos funcionam sem configuração extra.</span><button type="button" class="text-button" id="connectInline">Conectar GitHub privado</button></div>
           </form>
-          <div class="chat-footnote"><span>ENTER para enviar · SHIFT + ENTER para nova linha</span><span>Respostas podem conter erros; revise antes de aplicar.</span></div>
-        </div>
+          <div class="quick-prompts"><span>IDEIAS PARA COMEÇAR</span><button data-prompt="Faça uma revisão técnica completa, priorizando segurança, erros e compatibilidade.">Revisar meu projeto</button><button data-prompt="Identifique erros prováveis de compilação e explique como reproduzir e corrigir.">Encontrar erros</button><button data-prompt="Analise a arquitetura e proponha uma evolução organizada por impacto.">Planejar melhorias</button></div>
+        </section>
 
-        <div class="panel fix-panel">
-          <div class="panel-heading"><span class="section-icon">05</span><div><h2>Correção automática</h2><p>Gere uma proposta, revise o diff e abra um Pull Request</p></div><span class="neutral-badge">REVISÃO OBRIGATÓRIA</span></div>
-          <form id="fixForm" class="form-stack">
-            <label for="fixInstructions">O QUE DEVE SER CORRIGIDO?</label>
-            <textarea id="fixInstructions" rows="3" placeholder="Ex.: Corrija o erro de compilação em AudioOutput, preserve compatibilidade e adicione um teste para o conversor." required minlength="8" maxlength="4000" disabled></textarea>
-            <button id="prepareFixButton" class="button button-primary" type="submit" disabled><span>✦</span> Preparar correção <b>↗</b></button>
-          </form>
-          <div id="fixStatus" class="stream-status hidden"><span class="spinner"></span><span>O Nemotron está preparando uma proposta revisável…</span></div>
-          <div id="fixPreview" class="fix-preview hidden">
-            <div class="fix-summary"><span class="model-top">PROPOSTA DO NEMOTRON</span><strong id="fixSummary"></strong><p id="fixExpiry"></p></div>
-            <div id="fixChanges" class="fix-changes"></div>
-            <div class="fix-actions">
-              <button id="createPrButton" class="button button-primary" type="button">Criar Pull Request no GitHub <b>↗</b></button>
-              <button id="discardFixButton" class="button button-secondary" type="button">Descartar proposta</button>
+        <section class="factory-section panel" id="factorySection">
+          <div class="factory-heading">
+            <div>
+              <div class="section-eyebrow">NOVO / FÁBRICA MINECRAFT</div>
+              <h2>Descreva. Gere. Compile.</h2>
+              <p>Crie um plugin Paper ou um mod Fabric a partir de uma descrição. O OpenBridge monta o repositório no seu GitHub e o Actions compila o JAR.</p>
             </div>
-            <p class="field-note">O token informado acima deve ter Contents: Read and write e Pull requests: Read and write. O OpenBridge cria uma branch separada; a branch principal não é modificada. Revise o PR e os testes antes de aceitar.</p>
+            <div class="factory-mark" aria-hidden="true"><span>⚒</span><i></i><b></b></div>
           </div>
-          <div id="prResult" class="pr-result hidden" role="status"></div>
-        </div>
+          <form id="factoryForm" class="factory-form">
+            <div class="factory-grid">
+              <label>TIPO DE PROJETO
+                <select id="factoryPlatform">
+                  <option value="paper">Plugin Paper</option>
+                  <option value="fabric">Mod Fabric</option>
+                </select>
+              </label>
+              <label>NOME DO REPOSITÓRIO
+                <input id="factoryName" maxlength="50" minlength="3" placeholder="MeuPluginAvancado" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,49}" required>
+              </label>
+              <label>VERSÃO DO MINECRAFT
+                <input id="factoryMinecraft" maxlength="16" value="1.21.11" placeholder="1.21.11" pattern="[0-9]{1,2}\.[0-9]{1,2}([.][0-9]{1,2})?" required>
+              </label>
+              <label>JAVA
+                <select id="factoryJava">
+                  <option value="21" selected>Java 21</option>
+                  <option value="25">Java 25</option>
+                  <option value="17">Java 17 (versões antigas)</option>
+                </select>
+              </label>
+              <label>VISIBILIDADE
+                <select id="factoryVisibility">
+                  <option value="private" selected>Privado — recomendado</option>
+                  <option value="public">Público</option>
+                </select>
+              </label>
+            </div>
+            <label class="factory-description-label" for="factoryDescription">O QUE A IA DEVE CRIAR?</label>
+            <textarea id="factoryDescription" rows="5" minlength="10" maxlength="5000" placeholder="Ex.: Crie um plugin Paper completo de caixas misteriosas com menus, raridades, animações, comandos /caixas, permissões configuráveis, armazenamento SQLite, mensagens em português, proteção contra duplicação de itens e uma configuração detalhada…" required></textarea>
+            <div class="factory-foot">
+              <span>Repositório privado por padrão · Código gerado por IA · Build isolado no GitHub Actions</span>
+              <button type="submit" class="primary-button" id="factoryCreateButton">Criar projeto e compilar <span>✦</span></button>
+            </div>
+          </form>
+          <div id="factoryStatus" class="factory-status hidden" role="status"><span class="factory-spinner"></span><div><strong id="factoryStatusTitle">Preparando seu projeto…</strong><p id="factoryStatusText">A IA está organizando o código e os arquivos de build.</p></div></div>
+          <div id="factoryResult" class="factory-result hidden" role="status">
+            <div class="factory-result-top"><span class="result-check">✓</span><div><strong id="factoryResultTitle">Projeto criado</strong><p id="factoryResultSummary"></p></div></div>
+            <div class="factory-result-links"><a id="factoryRepoLink" href="#" target="_blank" rel="noopener noreferrer">Abrir repositório ↗</a><a id="factoryActionsLink" href="#" target="_blank" rel="noopener noreferrer">Acompanhar compilação ↗</a></div>
+            <p id="factoryArtifactHint" class="factory-artifact-hint"></p>
+          </div>
+          <div class="factory-note"><span>ⓘ</span><p>Na primeira entrega, a fábrica oferece <b>Paper para plugins</b> e <b>Fabric para mods</b>. O JAR só estará pronto depois que o workflow terminar com sucesso. Nenhuma compilação é executada no servidor OpenBridge.</p></div>
+        </section>
+
+        <section class="workspace-view hidden" id="workspaceView">
+          <section class="repo-card panel">
+            <div class="repo-card-main"><div class="repo-avatar">⌘</div><div class="repo-info"><div class="repo-title-line"><h2 id="repoName">owner/repository</h2><span class="visibility-pill" id="repoVisibility">PÚBLICO</span></div><p id="repoDescription">Repositório analisado</p><a id="repoLink" href="#" target="_blank" rel="noopener noreferrer">Abrir no GitHub ↗</a></div></div>
+            <div class="repo-stats"><div><strong id="statLanguage">—</strong><span>LINGUAGEM</span></div><div><strong id="statBranch">—</strong><span>BRANCH PADRÃO</span></div><div><strong id="statRead">0</strong><span>ARQUIVOS LIDOS</span></div><div><strong id="statTree">0</strong><span>NA ÁRVORE</span></div></div>
+            <div class="findings-area"><div class="findings-heading"><strong>Verificações iniciais</strong><span id="findingCount">0 alertas</span></div><div id="findingsList" class="findings-list"></div></div>
+          </section>
+
+          <section class="panel analysis-panel">
+            <div class="panel-title-row"><div><div class="section-eyebrow">01 / RELATÓRIO TÉCNICO</div><h2>Análise do repositório</h2></div><span class="live-tag" id="analysisLive"><i></i> NEMOTRON</span></div>
+            <div class="analysis-output" id="analysisOutput"><div class="empty-output">A análise aparecerá aqui, com evidências e prioridades.</div></div>
+            <div class="stream-caption" id="analysisCaption"><span class="tiny-spinner"></span> Aguardando análise</div>
+          </section>
+
+          <section class="panel workspace-panel">
+            <div class="panel-title-row"><div><div class="section-eyebrow">02 / EDIÇÃO SUPERVISIONADA</div><h2>Faça alterações no projeto</h2><p>Peça para criar arquivos, atualizar código, apagar arquivos ou organizar pastas.</p></div><span class="review-pill">PR COM REVISÃO</span></div>
+            <form id="workspaceForm" class="workspace-form">
+              <textarea id="workspaceInstructions" rows="3" placeholder="Ex.: Crie uma pasta docs com um guia de instalação, corrija o erro em app.py e remova o arquivo antigo unused.py…" minlength="8" maxlength="5000" required></textarea>
+              <div class="workspace-form-bottom"><span>Até 8 operações por proposta. Nada é publicado sem sua aprovação.</span><button class="primary-button" id="prepareWorkspaceButton" type="submit">Preparar alterações <span>✦</span></button></div>
+            </form>
+            <div id="workspacePreview" class="workspace-preview hidden">
+              <div class="proposal-heading"><div><span class="section-eyebrow">PROPOSTA GERADA</span><h3 id="workspaceSummary">Resumo</h3></div><span class="approval-required">AGUARDANDO SUA APROVAÇÃO</span></div>
+              <div id="operationList" class="operation-list"></div>
+              <div class="proposal-actions"><button class="secondary-button" id="discardWorkspaceButton">Descartar</button><button class="primary-button" id="publishWorkspaceButton">Criar Pull Request <span>↗</span></button></div>
+              <div class="review-note">A proposta será enviada para uma branch isolada. Revise o diff e os checks do GitHub antes de fazer merge.</div>
+            </div>
+            <div id="workspaceResult" class="result-banner hidden" role="status"></div>
+          </section>
+
+          <section class="panel chat-panel">
+            <div class="panel-title-row"><div><div class="section-eyebrow">03 / CONVERSA COM CONTEXTO</div><h2>Pergunte sobre seu código</h2><p>A IA responde usando os arquivos desta análise como contexto.</p></div><span class="model-chip">✳ Nemotron</span></div>
+            <div id="chatMessages" class="chat-messages"><div class="chat-empty"><div class="chat-avatar">✳</div><div><strong>Vamos entender seu projeto.</strong><p>Pergunte sobre arquitetura, erros, segurança, desempenho ou como implementar uma funcionalidade.</p></div></div></div>
+            <form id="chatForm" class="chat-form"><textarea id="chatInput" rows="1" placeholder="Pergunte qualquer coisa sobre este repositório…" disabled maxlength="12000"></textarea><button id="chatButton" type="submit" disabled aria-label="Enviar mensagem">↑</button></form>
+            <div class="chat-disclaimer">As respostas podem conter erros. Confira sugestões técnicas antes de aplicá-las.</div>
+          </section>
+        </section>
+
+        <footer class="page-footer"><span>OPENBRIDGE <b>·</b> OPEN-SOURCE SOFTWARE WORKSPACE</span><span>Construído para criar, entender e melhorar software.</span></footer>
       </section>
-    </section>
-    <footer><span>OPENBRIDGE <b>·</b> OPEN-SOURCE AI SOFTWARE ENGINEERING</span><span>Powered by NVIDIA Nemotron 3 Ultra · GitHub PR workflow</span></footer>
-  </main>
+    </main>
+  </div>
 
-  <div id="accessModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="accessTitle">
-    <form id="accessForm" class="modal-card">
-      <div class="modal-symbol">◈</div><div class="eyebrow">PROTECTED INSTANCE</div>
-      <h2 id="accessTitle">Acesso ao OpenBridge</h2>
-      <p>Esta instância exige um token de acesso. Ele ficará apenas nesta sessão do navegador.</p>
-      <label for="accessToken">ACCESS TOKEN</label><input id="accessToken" type="password" autocomplete="current-password" required>
-      <div id="accessError" class="form-error hidden">Token inválido. Verifique e tente novamente.</div>
-      <button class="button button-primary" type="submit">Entrar <b>↗</b></button>
+  <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <form class="modal-card auth-card" id="authForm">
+      <button type="button" class="modal-close hidden" id="authClose" aria-label="Fechar">×</button>
+      <div class="modal-brand"><span class="brand-icon"><span></span><span></span><span></span></span> open<span class="brand-light">bridge</span></div>
+      <div class="auth-icon">✳</div><div class="section-eyebrow">SEU ESPAÇO DE DESENVOLVIMENTO</div><h2 id="authTitle">Entre no OpenBridge</h2><p id="authSubtitle">Acesse seus projetos e continue de onde parou.</p>
+      <label class="field-label" for="authEmail">E-MAIL</label><input id="authEmail" type="email" autocomplete="email" placeholder="voce@exemplo.com" required maxlength="254">
+      <label class="field-label" for="authPassword">SENHA</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Pelo menos 10 caracteres" required minlength="10" maxlength="128">
+      <div id="authConfirmWrap" class="auth-confirm-wrap hidden"><label class="field-label" for="authConfirmPassword">CONFIRMAR SENHA</label><input id="authConfirmPassword" type="password" autocomplete="new-password" placeholder="Digite a senha novamente" minlength="10" maxlength="128"></div>
+      <div id="authError" class="form-error hidden"></div>
+      <button class="primary-button full-button" id="authSubmit" type="submit">Entrar na conta <span>↗</span></button>
+      <p class="auth-switch"><span id="authSwitchText">Ainda não tem uma conta?</span> <button type="button" class="text-button" id="authModeToggle">Criar conta</button></p>
+      <div class="auth-privacy">🔒 Seus projetos são separados por conta. A chave da IA permanece no servidor.</div>
     </form>
   </div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal-backdrop hidden" id="githubModal" role="dialog" aria-modal="true" aria-labelledby="githubTitle">
+    <form class="modal-card" id="githubForm">
+      <button type="button" class="modal-close" id="githubClose" aria-label="Fechar">×</button>
+      <div class="auth-icon github-icon">⌘</div><div class="section-eyebrow">INTEGRAÇÕES</div><h2 id="githubTitle">Conectar GitHub</h2>
+      <p>Use um Fine-grained Personal Access Token limitado aos repositórios necessários. O token é criptografado no banco e pode ser removido quando quiser.</p>
+      <label class="field-label" for="githubTokenInput">GITHUB PERSONAL ACCESS TOKEN</label><input id="githubTokenInput" type="password" autocomplete="off" placeholder="github_pat_…" minlength="20" maxlength="500">
+      <div class="token-permissions"><strong>Permissões para criar repositórios, projetos e Pull Requests:</strong><span>• Repository creation: Read and write (ou Administration: Read and write)</span><span>• Metadata: Read-only</span><span>• Contents: Read and write</span><span>• Workflows: Read and write</span><span>• Pull requests: Read and write</span></div>
+      <div id="githubStatus" class="integration-status">Nenhum token conectado.</div>
+      <div id="githubError" class="form-error hidden"></div>
+      <div class="modal-actions"><button type="button" class="secondary-button" id="removeGithubToken">Remover token</button><button class="primary-button" type="submit">Salvar conexão <span>↗</span></button></div>
+      <a class="external-help" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">Criar token no GitHub ↗</a>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

@@ -7,7 +7,7 @@ from .config import Settings
 
 try:
     from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI, RateLimitError
-except ImportError:  # Allows health checks and static tooling before dependencies are installed.
+except ImportError:
     class _MissingOpenAIError(Exception):
         pass
 
@@ -61,7 +61,6 @@ class NemotronService:
                 if not chunk.choices:
                     continue
                 delta = chunk.choices[0].delta
-                # Only user-facing answer text is streamed. Private reasoning_content is not exposed.
                 content = getattr(delta, "content", None)
                 if content:
                     yield content
@@ -76,7 +75,6 @@ class NemotronService:
             raise RuntimeError(f"A API da NVIDIA retornou HTTP {status}. Confira a chave, a cota e o modelo configurado.") from exc
 
     async def generate_fix_plan(self, messages: list[dict[str, str]]) -> dict:
-        """Generate a machine-readable change proposal; never applies it directly."""
         import json
         import re
 

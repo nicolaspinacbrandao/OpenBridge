@@ -16,15 +16,18 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate and test
+    name: Validate, test and build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      APP_ENV: development
+      DATABASE_URL: sqlite:///./ci-openbridge.db
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -40,7 +43,10 @@ jobs:
         run: ruff check app tests
 
       - name: Run tests
-        run: pytest
+        run: pytest -v
+
+      - name: Validate browser JavaScript
+        run: node --check app/static/app.js
 
       - name: Build Docker image
         run: docker build -t openbridge:${{ github.sha }} .

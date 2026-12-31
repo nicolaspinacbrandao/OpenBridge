@@ -41,7 +41,7 @@ class GitHubService:
         headers = {
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "OpenBridge/0.2.0",
+            "User-Agent": "OpenBridge/0.4.0",
         }
         if token:
             headers["Authorization"] = f"Bearer {token}"
@@ -163,7 +163,7 @@ class GitHubService:
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {token.strip()}",
             "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "OpenBridge/0.2.0",
+            "User-Agent": "OpenBridge/0.4.0",
         }
         timeout = httpx.Timeout(45.0, connect=10.0)
         async with httpx.AsyncClient(timeout=timeout, headers=headers) as client:
@@ -174,9 +174,7 @@ class GitHubService:
                     return {}
                 return response.json()
 
-            current_ref = await call(
-                "GET", f"git/ref/heads/{quote(base_branch, safe='')}"
-            )
+            current_ref = await call("GET", f"git/ref/heads/{quote(base_branch, safe='')}")
             current_sha = current_ref.get("object", {}).get("sha")
             if current_sha != expected_base_sha:
                 raise GitHubServiceError(
@@ -192,35 +190,22 @@ class GitHubService:
             for change in changes:
                 raw = change["content"].encode("utf-8")
                 blob = await call(
-                    "POST",
-                    "git/blobs",
+                    "POST", "git/blobs",
                     {"content": base64.b64encode(raw).decode("ascii"), "encoding": "base64"},
                 )
                 blob_sha = blob.get("sha")
                 if not blob_sha:
                     raise GitHubServiceError(f"O GitHub não criou o blob de {change['path']}.")
-                tree_entries.append({
-                    "path": change["path"],
-                    "mode": "100644",
-                    "type": "blob",
-                    "sha": blob_sha,
-                })
+                tree_entries.append({"path": change["path"], "mode": "100644", "type": "blob", "sha": blob_sha})
 
-            tree = await call(
-                "POST", "git/trees", {"base_tree": base_tree_sha, "tree": tree_entries}
-            )
+            tree = await call("POST", "git/trees", {"base_tree": base_tree_sha, "tree": tree_entries})
             new_tree_sha = tree.get("sha")
             if not new_tree_sha:
                 raise GitHubServiceError("O GitHub não criou a árvore com as alterações.")
 
             commit = await call(
-                "POST",
-                "git/commits",
-                {
-                    "message": f"fix: apply OpenBridge suggestions ({len(changes)} files)",
-                    "tree": new_tree_sha,
-                    "parents": [expected_base_sha],
-                },
+                "POST", "git/commits",
+                {"message": f"fix: apply OpenBridge suggestions ({len(changes)} files)", "tree": new_tree_sha, "parents": [expected_base_sha]},
             )
             commit_sha = commit.get("sha")
             if not commit_sha:
@@ -228,40 +213,23 @@ class GitHubService:
 
             stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
             branch_name = f"openbridge/fix/{stamp}-{secrets.token_hex(3)}"
-            await call(
-                "POST",
-                "git/refs",
-                {"ref": f"refs/heads/{branch_name}", "sha": commit_sha},
-            )
+            await call("POST", "git/refs", {"ref": f"refs/heads/{branch_name}", "sha": commit_sha})
 
-            pr_body = (
-                body.rstrip()
-                + "\n\n---\n"
-                + "Criado pelo OpenBridge. As alterações foram geradas por IA e precisam de revisão humana. "
-                + "Confira os arquivos e os resultados dos workflows antes de fazer merge."
+            pr_body = body.rstrip() + "\n\n---\n" + (
+                "Criado pelo OpenBridge. As alterações foram geradas por IA e precisam de revisão humana. "
+                "Confira os arquivos e os resultados dos workflows antes de fazer merge."
             )
             try:
-                # Close the race where the default branch moves while the AI plan is being published.
-                latest_ref = await call(
-                    "GET", f"git/ref/heads/{quote(base_branch, safe='')}"
-                )
+                latest_ref = await call("GET", f"git/ref/heads/{quote(base_branch, safe='')}")
                 if latest_ref.get("object", {}).get("sha") != expected_base_sha:
                     raise GitHubServiceError(
                         "A branch principal mudou durante a publicação. A branch temporária foi removida; faça uma nova análise."
                     )
                 pull = await call(
-                    "POST",
-                    "pulls",
-                    {
-                        "title": title[:120],
-                        "head": branch_name,
-                        "base": base_branch,
-                        "body": pr_body[:8000],
-                        "draft": False,
-                    },
+                    "POST", "pulls",
+                    {"title": title[:120], "head": branch_name, "base": base_branch, "body": pr_body[:8000], "draft": False},
                 )
             except Exception:
-                # Best-effort cleanup if PR creation or the final branch check fails.
                 try:
                     await call("DELETE", f"git/refs/heads/{quote(branch_name, safe='')}")
                 except Exception:
@@ -269,11 +237,8 @@ class GitHubService:
                 raise
 
             return {
-                "number": pull.get("number"),
-                "html_url": pull.get("html_url"),
-                "title": pull.get("title", title),
-                "head_branch": branch_name,
-                "base_branch": base_branch,
-                "commit_sha": commit_sha,
+                "number": pull.get("number"), "html_url": pull.get("html_url"),
+                "title": pull.get("title", title), "head_branch": branch_name,
+                "base_branch": base_branch, "commit_sha": commit_sha,
                 "changed_files": [item["path"] for item in changes],
             }

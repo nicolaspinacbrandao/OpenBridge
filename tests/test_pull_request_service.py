@@ -21,7 +21,6 @@ class FakeResponse:
 class FakeAsyncClient:
     requests = []
     moved_base = False
-
     def __init__(self, **kwargs):
         self.headers = kwargs.get("headers", {})
 
@@ -47,11 +46,7 @@ class FakeAsyncClient:
         if url.endswith("git/refs"):
             return FakeResponse(201, {})
         if url.endswith("/pulls"):
-            return FakeResponse(201, {
-                "number": 17,
-                "html_url": "https://github.com/acme/demo/pull/17",
-                "title": "fix: demo",
-            })
+            return FakeResponse(201, {"number": 17, "html_url": "https://github.com/acme/demo/pull/17", "title": "fix: demo"})
         if method == "DELETE":
             return FakeResponse(204)
         raise AssertionError(f"Unexpected request: {method} {url}")
@@ -62,18 +57,12 @@ def test_creates_branch_and_pull_request(monkeypatch):
     FakeAsyncClient.moved_base = False
     monkeypatch.setattr(github_module.httpx, "AsyncClient", FakeAsyncClient)
     service = GitHubService(SimpleNamespace(github_api_base="https://api.github.com"))
-
     result = asyncio.run(service.create_pull_request(
-        owner="acme",
-        repo="demo",
-        base_branch="main",
-        expected_base_sha="base-sha",
-        title="fix: demo",
-        body="Fixes the reported issue.",
+        owner="acme", repo="demo", base_branch="main", expected_base_sha="base-sha",
+        title="fix: demo", body="Fixes the reported issue.",
         changes=[{"path": "app/example.py", "content": "print('fixed')\n"}],
         token="github_pat_" + "x" * 30,
     ))
-
     assert result["number"] == 17
     assert result["head_branch"].startswith("openbridge/fix/")
     assert result["changed_files"] == ["app/example.py"]
@@ -85,15 +74,10 @@ def test_refuses_pull_request_if_default_branch_moved(monkeypatch):
     FakeAsyncClient.moved_base = True
     monkeypatch.setattr(github_module.httpx, "AsyncClient", FakeAsyncClient)
     service = GitHubService(SimpleNamespace(github_api_base="https://api.github.com"))
-
     with pytest.raises(GitHubServiceError, match="mudou desde a análise"):
         asyncio.run(service.create_pull_request(
-            owner="acme",
-            repo="demo",
-            base_branch="main",
-            expected_base_sha="base-sha",
-            title="fix: demo",
-            body="Fixes the reported issue.",
+            owner="acme", repo="demo", base_branch="main", expected_base_sha="base-sha",
+            title="fix: demo", body="Fixes the reported issue.",
             changes=[{"path": "app/example.py", "content": "print('fixed')\n"}],
             token="github_pat_" + "x" * 30,
         ))

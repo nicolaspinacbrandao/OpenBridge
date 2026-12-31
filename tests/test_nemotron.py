@@ -12,14 +12,17 @@ class FakeCompletions:
         assert kwargs["extra_body"]["chat_template_kwargs"]["enable_thinking"] is True
 
         async def chunks():
-            yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(
-                reasoning_content="internal reasoning", content=None
-            ))])
-            yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(
-                reasoning_content=None, content="OpenBridge online"
-            ))])
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(
+                    reasoning_content="internal reasoning", content=None
+                ))]
+            )
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(
+                    reasoning_content=None, content="OpenBridge online"
+                ))]
+            )
             yield SimpleNamespace(choices=[])
-
         return chunks()
 
 
@@ -41,9 +44,7 @@ def test_nemotron_stream_outputs_only_visible_content(monkeypatch):
     service = NemotronService(settings)
     async def collect():
         return [chunk async for chunk in service.stream_response([{"role": "user", "content": "hi"}])]
-
-    received = asyncio.run(collect())
-    assert received == ["OpenBridge online"]
+    assert asyncio.run(collect()) == ["OpenBridge online"]
 
 
 class FakeFixCompletions:
@@ -51,9 +52,7 @@ class FakeFixCompletions:
         assert kwargs["model"] == "nvidia/nemotron-3-ultra-550b-a55b"
         assert kwargs["stream"] is False
         assert "response_format" not in kwargs
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
-            content='{"summary":"A safe proposal was generated.","pull_request_title":"fix: safe proposal","pull_request_body":"This PR makes a small correction and keeps the existing behavior.","changes":[]}'
-        ))])
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content='{"summary":"A safe proposal was generated.","pull_request_title":"fix: safe proposal","pull_request_body":"This PR makes a small correction and keeps the existing behavior.","changes":[]}'))])
 
 
 class FakeFixOpenAI:
@@ -72,9 +71,7 @@ def test_nemotron_generates_json_text_without_native_structured_output(monkeypat
         nvidia_enable_thinking=True,
     )
     service = NemotronService(settings)
-
     async def run():
         return await service.generate_fix_plan([{"role": "user", "content": "Return JSON"}])
-
     result = asyncio.run(run())
     assert result["pull_request_title"] == "fix: safe proposal"

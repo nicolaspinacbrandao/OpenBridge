@@ -3,6 +3,25 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 
+class RegisterRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=10, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class GitHubTokenRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=500)
+
+    @field_validator("token")
+    @classmethod
+    def trim_token(cls, value: str) -> str:
+        return value.strip()
+
+
 class AnalyzeRequest(BaseModel):
     repository_url: str = Field(min_length=10, max_length=500)
     github_token: str | None = Field(default=None, max_length=500)
@@ -50,9 +69,13 @@ class FixPlanRequest(BaseModel):
 
 class CreatePullRequestRequest(BaseModel):
     plan_id: str = Field(min_length=16, max_length=100)
-    github_token: str = Field(min_length=20, max_length=500)
+    github_token: str | None = Field(default=None, max_length=500)
 
-    @field_validator("github_token")
-    @classmethod
-    def trim_token(cls, value: str) -> str:
-        return value.strip()
+
+class WorkspacePlanRequest(BaseModel):
+    snapshot_id: str = Field(min_length=8, max_length=100)
+    instructions: str = Field(min_length=8, max_length=5000)
+
+
+class WorkspacePublishRequest(BaseModel):
+    plan_id: str = Field(min_length=16, max_length=100)
